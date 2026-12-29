@@ -81,17 +81,21 @@ export interface SearchResult {
   douban_id?: number;
 }
 
-// 豆瓣数据结构
+// 豆瓣資料結構
 export interface DoubanItem {
   id: string;
   title: string;
   poster: string;
   rate: string;
   year: string;
+  subtitle?: string;
+  region?: string;
+  episodes_info?: string;
 }
 
 export interface DoubanResult {
   code: number;
   message: string;
   list: DoubanItem[];
+  isFallback?: boolean;
 }

@@ -1,86 +1,76 @@
 'use client';
 
-import { Clover, Film, Home, Search, Tv } from 'lucide-react';
+import { Film, Home, Search, Sparkles, Tv } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 
 interface MobileBottomNavProps {
-  /**
-   * 主动指定当前激活的路径。当未提供时，自动使用 usePathname() 获取的路径。
-   */
   activePath?: string;
 }
 
 const MobileBottomNav = ({ activePath }: MobileBottomNavProps) => {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
 
-  // 当前激活路径：优先使用传入的 activePath，否则回退到浏览器地址
-  const currentActive = activePath ?? pathname;
+  const currentActive = (() => {
+    if (activePath) return decodeURIComponent(activePath);
+    const qs = searchParams.toString();
+    return decodeURIComponent(qs ? `${pathname}?${qs}` : pathname);
+  })();
 
   const navItems = [
-    { icon: Home, label: '首页', href: '/' },
-    { icon: Search, label: '搜索', href: '/search' },
-    {
-      icon: Film,
-      label: '电影',
-      href: '/douban?type=movie',
-    },
-    {
-      icon: Tv,
-      label: '剧集',
-      href: '/douban?type=tv',
-    },
-    {
-      icon: Clover,
-      label: '综艺',
-      href: '/douban?type=show',
-    },
+    { icon: Home, label: '首頁', href: '/' },
+    { icon: Tv, label: '戲劇', href: '/douban?type=tv' },
+    { icon: Sparkles, label: '動漫', href: '/douban?type=anime' },
+    { icon: Film, label: '電影', href: '/douban?type=movie' },
+    { icon: Search, label: '搜尋', href: '/search' },
   ];
 
   const isActive = (href: string) => {
+    if (href === '/') {
+      return currentActive === '/' || currentActive.startsWith('/?tab=');
+    }
+    if (href === '/search') {
+      return currentActive.startsWith('/search');
+    }
     const typeMatch = href.match(/type=([^&]+)/)?.[1];
-
-    // 解码URL以进行正确的比较
-    const decodedActive = decodeURIComponent(currentActive);
-    const decodedItemHref = decodeURIComponent(href);
-
     return (
-      decodedActive === decodedItemHref ||
-      (decodedActive.startsWith('/douban') &&
-        decodedActive.includes(`type=${typeMatch}`))
+      currentActive === href ||
+      (currentActive.startsWith('/douban') &&
+        Boolean(typeMatch) &&
+        currentActive.includes(`type=${typeMatch}`))
     );
   };
 
   return (
     <nav
-      className='md:hidden fixed left-0 right-0 z-[600] bg-white/90 backdrop-blur-xl border-t border-gray-200/50 overflow-hidden dark:bg-gray-900/80 dark:border-gray-700/50'
+      aria-label='行動版底部導覽列'
+      className='fixed bottom-0 left-0 right-0 z-[600] border-t border-slate-200/80 bg-white/95 backdrop-blur-xl md:hidden dark:border-white/[0.08] dark:bg-[#0b0d11]/95'
       style={{
-        /* 紧贴视口底部，同时在内部留出安全区高度 */
-        bottom: 0,
         paddingBottom: 'env(safe-area-inset-bottom)',
       }}
     >
-      <ul className='flex items-center'>
+      <ul className='grid grid-cols-5 items-center'>
         {navItems.map((item) => {
           const active = isActive(item.href);
           return (
-            <li key={item.href} className='flex-shrink-0 w-1/5'>
+            <li key={item.href}>
               <Link
                 href={item.href}
-                className='flex flex-col items-center justify-center w-full h-14 gap-1 text-xs'
+                className='flex h-14 w-full flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors'
               >
                 <item.icon
-                  className={`h-6 w-6 ${
+                  className={`h-5 w-5 transition-transform duration-200 ${
                     active
-                      ? 'text-green-600 dark:text-green-400'
-                      : 'text-gray-500 dark:text-gray-400'
+                      ? 'scale-105 text-rose-600 dark:text-rose-400'
+                      : 'text-slate-500 dark:text-slate-400'
                   }`}
                 />
                 <span
                   className={
                     active
-                      ? 'text-green-600 dark:text-green-400'
-                      : 'text-gray-600 dark:text-gray-300'
+                      ? 'text-rose-600 dark:text-rose-400'
+                      : 'text-slate-500 dark:text-slate-400'
                   }
                 >
                   {item.label}

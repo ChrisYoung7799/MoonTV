@@ -29,15 +29,24 @@ export function getImageProxyUrl(): string | null {
 }
 
 /**
- * 处理图片 URL，如果设置了图片代理则使用代理
+ * 處理圖片 URL：若已設定自訂圖片代理則使用代理；豆瓣圖床自動透過內建 /api/image-proxy 代理避免 418 防盜鏈
  */
 export function processImageUrl(originalUrl: string): string {
   if (!originalUrl) return originalUrl;
+  if (originalUrl.startsWith('data:') || originalUrl.startsWith('/')) {
+    return originalUrl;
+  }
 
   const proxyUrl = getImageProxyUrl();
-  if (!proxyUrl) return originalUrl;
+  if (proxyUrl) {
+    return `${proxyUrl}${encodeURIComponent(originalUrl)}`;
+  }
 
-  return `${proxyUrl}${encodeURIComponent(originalUrl)}`;
+  if (/doubanio\.com/i.test(originalUrl)) {
+    return `/api/image-proxy?url=${encodeURIComponent(originalUrl)}`;
+  }
+
+  return originalUrl;
 }
 
 export function cleanHtmlTags(text: string): string {

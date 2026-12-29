@@ -1,7 +1,7 @@
 /* eslint-disable react-hooks/exhaustive-deps, @typescript-eslint/no-explicit-any */
 'use client';
 
-import { Search, X } from 'lucide-react';
+import { Flame, History, Search, Trash2, X } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 
@@ -14,13 +14,23 @@ import {
 } from '@/lib/db.client';
 import { SearchResult } from '@/lib/types';
 
+import DoubanCardSkeleton from '@/components/DoubanCardSkeleton';
 import PageLayout from '@/components/PageLayout';
 import VideoCard from '@/components/VideoCard';
 
-function SearchPageClient() {
-  // 搜索历史
-  const [searchHistory, setSearchHistory] = useState<string[]>([]);
+const HOT_KEYWORDS = [
+  '葬送的芙莉蓮',
+  '藥師少女的獨語',
+  '膽大黨',
+  '我獨自升級',
+  '苦盡柑來遇見你',
+  '慶餘年',
+  '沙丘',
+  '進擊的巨人',
+];
 
+function SearchPageClient() {
+  const [searchHistory, setSearchHistory] = useState<string[]>([]);
   const router = useRouter();
   const searchParams = useSearchParams();
   const [searchQuery, setSearchQuery] = useState('');
@@ -28,7 +38,6 @@ function SearchPageClient() {
   const [showResults, setShowResults] = useState(false);
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
 
-  // 获取默认聚合设置：只读取用户本地设置，默认为 true
   const getDefaultAggregate = () => {
     if (typeof window !== 'undefined') {
       const userSetting = localStorage.getItem('defaultAggregateSearch');
@@ -36,18 +45,16 @@ function SearchPageClient() {
         return JSON.parse(userSetting);
       }
     }
-    return true; // 默认启用聚合
+    return true;
   };
 
-  const [viewMode, setViewMode] = useState<'agg' | 'all'>(() => {
-    return getDefaultAggregate() ? 'agg' : 'all';
-  });
+  const [viewMode, setViewMode] = useState<'agg' | 'all'>(() =>
+    getDefaultAggregate() ? 'agg' : 'all'
+  );
 
-  // 聚合后的结果（按标题和年份分组）
   const aggregatedResults = useMemo(() => {
     const map = new Map<string, SearchResult[]>();
     searchResults.forEach((item) => {
-      // 使用 title + year + type 作为键，year 必然存在，但依然兜底 'unknown'
       const key = `${item.title.replaceAll(' ', '')}-${
         item.year || 'unknown'
       }-${item.episodes.length === 1 ? 'movie' : 'tv'}`;
@@ -56,7 +63,6 @@ function SearchPageClient() {
       map.set(key, arr);
     });
     return Array.from(map.entries()).sort((a, b) => {
-      // 优先排序：标题与搜索词完全一致的排在前面
       const aExactMatch = a[1][0].title
         .replaceAll(' ', '')
         .includes(searchQuery.trim().replaceAll(' ', ''));
@@ -67,36 +73,26 @@ function SearchPageClient() {
       if (aExactMatch && !bExactMatch) return -1;
       if (!aExactMatch && bExactMatch) return 1;
 
-      // 年份排序
       if (a[1][0].year === b[1][0].year) {
         return a[0].localeCompare(b[0]);
       } else {
-        // 处理 unknown 的情况
         const aYear = a[1][0].year;
         const bYear = b[1][0].year;
-
-        if (aYear === 'unknown' && bYear === 'unknown') {
-          return 0;
-        } else if (aYear === 'unknown') {
-          return 1; // a 排在后面
-        } else if (bYear === 'unknown') {
-          return -1; // b 排在后面
-        } else {
-          // 都是数字年份，按数字大小排序（大的在前面）
-          return aYear > bYear ? -1 : 1;
-        }
+        if (aYear === 'unknown' && bYear === 'unknown') return 0;
+        if (aYear === 'unknown') return 1;
+        if (bYear === 'unknown') return -1;
+        return aYear > bYear ? -1 : 1;
       }
     });
-  }, [searchResults]);
+  }, [searchResults, searchQuery]);
 
   useEffect(() => {
-    // 无搜索参数时聚焦搜索框
-    !searchParams.get('q') && document.getElementById('searchInput')?.focus();
+    if (!searchParams.get('q')) {
+      document.getElementById('searchInput')?.focus();
+    }
 
-    // 初始加载搜索历史
     getSearchHistory().then(setSearchHistory);
 
-    // 监听搜索历史更新事件
     const unsubscribe = subscribeToDataUpdates(
       'searchHistoryUpdated',
       (newHistory: string[]) => {
@@ -108,13 +104,10 @@ function SearchPageClient() {
   }, []);
 
   useEffect(() => {
-    // 当搜索参数变化时更新搜索状态
     const query = searchParams.get('q');
     if (query) {
       setSearchQuery(query);
       fetchSearchResults(query);
-
-      // 保存到搜索历史 (事件监听会自动更新界面)
       addSearchHistory(query);
     } else {
       setShowResults(false);
@@ -129,209 +122,248 @@ function SearchPageClient() {
       );
       const data = await response.json();
       setSearchResults(
-        data.results.sort((a: SearchResult, b: SearchResult) => {
-          // 优先排序：标题与搜索词完全一致的排在前面
+        (data.results || []).sort((a: SearchResult, b: SearchResult) => {
           const aExactMatch = a.title === query.trim();
           const bExactMatch = b.title === query.trim();
-
           if (aExactMatch && !bExactMatch) return -1;
           if (!aExactMatch && bExactMatch) return 1;
 
-          // 如果都匹配或都不匹配，则按原来的逻辑排序
           if (a.year === b.year) {
             return a.title.localeCompare(b.title);
           } else {
-            // 处理 unknown 的情况
-            if (a.year === 'unknown' && b.year === 'unknown') {
-              return 0;
-            } else if (a.year === 'unknown') {
-              return 1; // a 排在后面
-            } else if (b.year === 'unknown') {
-              return -1; // b 排在后面
-            } else {
-              // 都是数字年份，按数字大小排序（大的在前面）
-              return parseInt(a.year) > parseInt(b.year) ? -1 : 1;
-            }
+            if (a.year === 'unknown' && b.year === 'unknown') return 0;
+            if (a.year === 'unknown') return 1;
+            if (b.year === 'unknown') return -1;
+            return parseInt(a.year, 10) > parseInt(b.year, 10) ? -1 : 1;
           }
         })
       );
       setShowResults(true);
-    } catch (error) {
+    } catch {
       setSearchResults([]);
+      setShowResults(true);
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = searchQuery.trim().replace(/\s+/g, ' ');
+  const triggerSearch = (keyword: string) => {
+    const trimmed = keyword.trim().replace(/\s+/g, ' ');
     if (!trimmed) return;
-
-    // 回显搜索框
     setSearchQuery(trimmed);
     setIsLoading(true);
     setShowResults(true);
-
     router.push(`/search?q=${encodeURIComponent(trimmed)}`);
-    // 直接发请求
     fetchSearchResults(trimmed);
-
-    // 保存到搜索历史 (事件监听会自动更新界面)
     addSearchHistory(trimmed);
+  };
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    triggerSearch(searchQuery);
   };
 
   return (
     <PageLayout activePath='/search'>
-      <div className='px-4 sm:px-10 py-4 sm:py-8 overflow-visible mb-10'>
-        {/* 搜索框 */}
-        <div className='mb-8'>
-          <form onSubmit={handleSearch} className='max-w-2xl mx-auto'>
-            <div className='relative'>
-              <Search className='absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400 dark:text-gray-500' />
-              <input
-                id='searchInput'
-                type='text'
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder='搜索电影、电视剧...'
-                className='w-full h-12 rounded-lg bg-gray-50/80 py-3 pl-10 pr-4 text-sm text-gray-700 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-green-400 focus:bg-white border border-gray-200/50 shadow-sm dark:bg-gray-800 dark:text-gray-300 dark:placeholder-gray-500 dark:focus:bg-gray-700 dark:border-gray-700'
-              />
-            </div>
+      <div className='px-3 py-5 sm:px-6 lg:px-8 sm:py-8'>
+        {/* 搜尋列 */}
+        <div className='mx-auto mb-8 max-w-2xl'>
+          <h1 className='mb-4 text-center text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white'>
+            全站無廣告影音搜尋
+          </h1>
+          <form onSubmit={handleSearch} className='relative'>
+            <Search className='pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400' />
+            <input
+              id='searchInput'
+              type='text'
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder='輸入動漫、戲劇、電影或演員名稱...'
+              className='h-12 w-full rounded-2xl border border-slate-200 bg-white pl-12 pr-24 text-sm text-slate-900 shadow-sm placeholder-slate-400 transition-all focus:border-rose-500/60 focus:outline-none focus:ring-2 focus:ring-rose-500/20 dark:border-white/10 dark:bg-[#13161d] dark:text-slate-100 dark:placeholder-slate-500 dark:focus:bg-[#1b202a]'
+            />
+            {searchQuery && (
+              <button
+                type='button'
+                onClick={() => {
+                  setSearchQuery('');
+                  setShowResults(false);
+                  router.replace('/search');
+                }}
+                aria-label='清除搜尋關鍵字'
+                className='absolute right-20 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 hover:text-slate-700 dark:hover:text-white'
+              >
+                <X className='h-4 w-4' />
+              </button>
+            )}
+            <button
+              type='submit'
+              className='absolute right-1.5 top-1/2 -translate-y-1/2 rounded-xl bg-rose-600 px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-rose-500 transition-colors'
+            >
+              搜尋
+            </button>
           </form>
         </div>
 
-        {/* 搜索结果或搜索历史 */}
-        <div className='max-w-[95%] mx-auto mt-12 overflow-visible'>
-          {isLoading ? (
-            <div className='flex justify-center items-center h-40'>
-              <div className='animate-spin rounded-full h-8 w-8 border-b-2 border-green-500'></div>
-            </div>
-          ) : showResults ? (
-            <section className='mb-12'>
-              {/* 标题 + 聚合开关 */}
-              <div className='mb-8 flex items-center justify-between'>
-                <h2 className='text-xl font-bold text-gray-800 dark:text-gray-200'>
-                  搜索结果
+        {/* 搜尋結果 / 歷史 / 熱門推薦 */}
+        {isLoading ? (
+          <div className='grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-3 gap-y-6 sm:gap-x-4 sm:gap-y-7'>
+            {Array.from({ length: 12 }).map((_, idx) => (
+              <DoubanCardSkeleton key={idx} />
+            ))}
+          </div>
+        ) : showResults ? (
+          <section className='mb-10'>
+            <div className='mb-5 flex flex-wrap items-center justify-between gap-3'>
+              <div className='flex items-center gap-2'>
+                <span className='h-5 w-1 rounded-full bg-rose-500' />
+                <h2 className='text-lg sm:text-xl font-bold text-slate-900 dark:text-white'>
+                  搜尋結果
                 </h2>
-                {/* 聚合开关 */}
-                <label className='flex items-center gap-2 cursor-pointer select-none'>
-                  <span className='text-sm text-gray-700 dark:text-gray-300'>
-                    聚合
-                  </span>
-                  <div className='relative'>
-                    <input
-                      type='checkbox'
-                      className='sr-only peer'
-                      checked={viewMode === 'agg'}
-                      onChange={() =>
-                        setViewMode(viewMode === 'agg' ? 'all' : 'agg')
-                      }
-                    />
-                    <div className='w-9 h-5 bg-gray-300 rounded-full peer-checked:bg-green-500 transition-colors dark:bg-gray-600'></div>
-                    <div className='absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full transition-transform peer-checked:translate-x-4'></div>
-                  </div>
-                </label>
+                <span className='rounded-full bg-slate-200/80 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-white/10 dark:text-slate-300'>
+                  {viewMode === 'agg'
+                    ? `${aggregatedResults.length} 部`
+                    : `${searchResults.length} 筆線路`}
+                </span>
               </div>
+
+              <label className='flex cursor-pointer select-none items-center gap-2'>
+                <span className='text-xs sm:text-sm text-slate-600 dark:text-slate-300'>
+                  聚合相同影片
+                </span>
+                <div className='relative'>
+                  <input
+                    type='checkbox'
+                    className='peer sr-only'
+                    checked={viewMode === 'agg'}
+                    onChange={() =>
+                      setViewMode(viewMode === 'agg' ? 'all' : 'agg')
+                    }
+                  />
+                  <div className='h-5 w-9 rounded-full bg-slate-300 transition-colors peer-checked:bg-rose-600 dark:bg-slate-700' />
+                  <div className='absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform peer-checked:translate-x-4' />
+                </div>
+              </label>
+            </div>
+
+            {searchResults.length > 0 ? (
               <div
                 key={`search-results-${viewMode}`}
-                className='justify-start grid grid-cols-3 gap-x-2 gap-y-14 sm:gap-y-20 px-0 sm:px-2 sm:grid-cols-[repeat(auto-fill,_minmax(11rem,_1fr))] sm:gap-x-8'
+                className='grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-3 gap-y-6 sm:gap-x-4 sm:gap-y-7'
               >
                 {viewMode === 'agg'
-                  ? aggregatedResults.map(([mapKey, group]) => {
-                      return (
-                        <div key={`agg-${mapKey}`} className='w-full'>
-                          <VideoCard
-                            from='search'
-                            items={group}
-                            query={
-                              searchQuery.trim() !== group[0].title
-                                ? searchQuery.trim()
-                                : ''
-                            }
-                          />
-                        </div>
-                      );
-                    })
+                  ? aggregatedResults.map(([mapKey, group]) => (
+                      <VideoCard
+                        key={`agg-${mapKey}`}
+                        from='search'
+                        items={group}
+                        query={
+                          searchQuery.trim() !== group[0].title
+                            ? searchQuery.trim()
+                            : ''
+                        }
+                      />
+                    ))
                   : searchResults.map((item) => (
-                      <div
+                      <VideoCard
                         key={`all-${item.source}-${item.id}`}
-                        className='w-full'
-                      >
-                        <VideoCard
-                          id={item.id}
-                          title={item.title}
-                          poster={item.poster}
-                          episodes={item.episodes.length}
-                          source={item.source}
-                          source_name={item.source_name}
-                          douban_id={item.douban_id?.toString()}
-                          query={
-                            searchQuery.trim() !== item.title
-                              ? searchQuery.trim()
-                              : ''
-                          }
-                          year={item.year}
-                          from='search'
-                          type={item.episodes.length > 1 ? 'tv' : 'movie'}
-                        />
-                      </div>
+                        id={item.id}
+                        title={item.title}
+                        poster={item.poster}
+                        episodes={item.episodes.length}
+                        source={item.source}
+                        source_name={item.source_name}
+                        douban_id={item.douban_id?.toString()}
+                        query={
+                          searchQuery.trim() !== item.title
+                            ? searchQuery.trim()
+                            : ''
+                        }
+                        year={item.year}
+                        from='search'
+                        type={item.episodes.length > 1 ? 'tv' : 'movie'}
+                      />
                     ))}
-                {searchResults.length === 0 && (
-                  <div className='col-span-full text-center text-gray-500 py-8 dark:text-gray-400'>
-                    未找到相关结果
-                  </div>
-                )}
               </div>
-            </section>
-          ) : searchHistory.length > 0 ? (
-            // 搜索历史
-            <section className='mb-12'>
-              <h2 className='mb-4 text-xl font-bold text-gray-800 text-left dark:text-gray-200'>
-                搜索历史
-                {searchHistory.length > 0 && (
+            ) : (
+              <div className='my-10 rounded-2xl border border-dashed border-slate-300 bg-white/60 px-6 py-14 text-center dark:border-white/10 dark:bg-[#13161d]/60'>
+                <p className='text-base font-semibold text-slate-800 dark:text-slate-200'>
+                  找不到與「{searchQuery}」相關的影片
+                </p>
+                <p className='mt-1.5 text-xs text-slate-500 dark:text-slate-400'>
+                  建議縮短關鍵字，或嘗試使用原名、簡稱重新搜尋
+                </p>
+              </div>
+            )}
+          </section>
+        ) : (
+          <div className='mx-auto max-w-3xl space-y-8'>
+            {searchHistory.length > 0 && (
+              <section className='rounded-2xl border border-slate-200/80 bg-white/80 p-5 dark:border-white/[0.08] dark:bg-[#13161d]/90'>
+                <div className='mb-3.5 flex items-center justify-between'>
+                  <div className='flex items-center gap-2'>
+                    <History className='h-4 w-4 text-slate-500 dark:text-slate-400' />
+                    <h2 className='text-sm font-bold text-slate-900 dark:text-white'>
+                      最近搜尋
+                    </h2>
+                  </div>
                   <button
-                    onClick={() => {
-                      clearSearchHistory(); // 事件监听会自动更新界面
-                    }}
-                    className='ml-3 text-sm text-gray-500 hover:text-red-500 transition-colors dark:text-gray-400 dark:hover:text-red-500'
+                    type='button'
+                    onClick={() => clearSearchHistory()}
+                    className='inline-flex items-center gap-1 text-xs text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 transition-colors'
                   >
+                    <Trash2 className='h-3.5 w-3.5' />
                     清空
                   </button>
-                )}
-              </h2>
+                </div>
+                <div className='flex flex-wrap gap-2'>
+                  {searchHistory.map((item) => (
+                    <div key={item} className='group relative'>
+                      <button
+                        type='button'
+                        onClick={() => triggerSearch(item)}
+                        className='rounded-xl bg-slate-100 px-3.5 py-1.5 text-xs sm:text-sm text-slate-700 hover:bg-rose-500/15 hover:text-rose-600 dark:bg-white/[0.06] dark:text-slate-200 dark:hover:bg-rose-500/20 dark:hover:text-rose-400 transition-colors'
+                      >
+                        {item}
+                      </button>
+                      <button
+                        type='button'
+                        aria-label={`刪除搜尋紀錄 ${item}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          deleteSearchHistory(item);
+                        }}
+                        className='absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-slate-400 text-white opacity-0 transition-opacity hover:bg-rose-600 group-hover:opacity-100'
+                      >
+                        <X className='h-2.5 w-2.5' />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            <section className='rounded-2xl border border-slate-200/80 bg-white/80 p-5 dark:border-white/[0.08] dark:bg-[#13161d]/90'>
+              <div className='mb-3.5 flex items-center gap-2'>
+                <Flame className='h-4 w-4 text-rose-500' />
+                <h2 className='text-sm font-bold text-slate-900 dark:text-white'>
+                  熱門搜尋推薦
+                </h2>
+              </div>
               <div className='flex flex-wrap gap-2'>
-                {searchHistory.map((item) => (
-                  <div key={item} className='relative group'>
-                    <button
-                      onClick={() => {
-                        setSearchQuery(item);
-                        router.push(
-                          `/search?q=${encodeURIComponent(item.trim())}`
-                        );
-                      }}
-                      className='px-4 py-2 bg-gray-500/10 hover:bg-gray-300 rounded-full text-sm text-gray-700 transition-colors duration-200 dark:bg-gray-700/50 dark:hover:bg-gray-600 dark:text-gray-300'
-                    >
-                      {item}
-                    </button>
-                    {/* 删除按钮 */}
-                    <button
-                      aria-label='删除搜索历史'
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        e.preventDefault();
-                        deleteSearchHistory(item); // 事件监听会自动更新界面
-                      }}
-                      className='absolute -top-1 -right-1 w-4 h-4 opacity-0 group-hover:opacity-100 bg-gray-400 hover:bg-red-500 text-white rounded-full flex items-center justify-center text-[10px] transition-colors'
-                    >
-                      <X className='w-3 h-3' />
-                    </button>
-                  </div>
+                {HOT_KEYWORDS.map((kw) => (
+                  <button
+                    key={kw}
+                    type='button'
+                    onClick={() => triggerSearch(kw)}
+                    className='rounded-xl border border-slate-200/80 bg-slate-50 px-3.5 py-1.5 text-xs sm:text-sm font-medium text-slate-700 hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-600 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-slate-200 dark:hover:border-rose-500/40 dark:hover:bg-rose-500/15 dark:hover:text-rose-400 transition-colors'
+                  >
+                    {kw}
+                  </button>
                 ))}
               </div>
             </section>
-          ) : null}
-        </div>
+          </div>
+        )}
       </div>
     </PageLayout>
   );

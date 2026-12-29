@@ -14,13 +14,12 @@ export const LogoutButton: React.FC = () => {
     setLoading(true);
 
     try {
-      // 调用注销API来清除cookie
       await fetch('/api/logout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
       });
     } catch (error) {
-      console.error('注销请求失败:', error);
+      console.error('登出請求失敗:', error);
     }
 
     window.location.reload();
@@ -29,10 +28,11 @@ export const LogoutButton: React.FC = () => {
   return (
     <button
       onClick={handleLogout}
-      className='w-10 h-10 p-2 rounded-full flex items-center justify-center text-gray-600 hover:bg-gray-200/50 dark:text-gray-300 dark:hover:bg-gray-700/50 transition-colors'
-      aria-label='Logout'
+      className='flex h-9 w-9 items-center justify-center rounded-full text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white transition-colors'
+      aria-label='登出帳號'
+      title='登出'
     >
-      <LogOut className='w-full h-full' />
+      <LogOut className='h-[18px] w-[18px]' />
     </button>
   );
 };

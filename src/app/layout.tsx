@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter } from 'next/font/google';
 
 import './globals.css';
 import 'sweetalert2/dist/sweetalert2.min.css';
@@ -9,9 +8,7 @@ import { getConfig } from '@/lib/config';
 import { SiteProvider } from '../components/SiteProvider';
 import { ThemeProvider } from '../components/ThemeProvider';
 
-const inter = Inter({ subsets: ['latin'] });
-
-// 动态生成 metadata，支持配置更新后的标题变化
+// 動態產生 Metadata，支援設定更新後的標題變化與完整 PWA 支援
 export async function generateMetadata(): Promise<Metadata> {
   let siteName = process.env.SITE_NAME || 'MoonTV';
   if (
@@ -23,14 +20,43 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 
   return {
-    title: siteName,
-    description: '影视聚合',
+    title: {
+      default: `${siteName} — 無廣告影音串流劇院`,
+      template: `%s | ${siteName}`,
+    },
+    description:
+      '現代化、完全無廣告的影音串流播放平台，支援動漫、戲劇、電影與綜藝多維度篩選，完美適配電腦、平板、手機與 PWA 桌面安裝。',
     manifest: '/manifest.json',
+    applicationName: siteName,
+    appleWebApp: {
+      capable: true,
+      statusBarStyle: 'black-translucent',
+      title: siteName,
+    },
+    formatDetection: {
+      telephone: false,
+    },
+    icons: {
+      icon: [
+        { url: '/icons/icon-192x192.png', sizes: '192x192', type: 'image/png' },
+        { url: '/icons/icon-512x512.png', sizes: '512x512', type: 'image/png' },
+      ],
+      apple: [
+        { url: '/icons/icon-192x192.png', sizes: '192x192', type: 'image/png' },
+      ],
+    },
   };
 }
 
 export const viewport: Viewport = {
-  themeColor: '#000000',
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 5,
+  viewportFit: 'cover',
+  themeColor: [
+    { media: '(prefers-color-scheme: dark)', color: '#0b0d11' },
+    { media: '(prefers-color-scheme: light)', color: '#f8fafc' },
+  ],
 };
 
 export default async function RootLayout({
@@ -41,7 +67,7 @@ export default async function RootLayout({
   let siteName = process.env.SITE_NAME || 'MoonTV';
   let announcement =
     process.env.ANNOUNCEMENT ||
-    '本网站仅提供影视信息搜索服务，所有内容均来自第三方网站。本站不存储任何视频资源，不对任何内容的准确性、合法性、完整性负责。';
+    '本平台提供純淨無廣告的影音資訊聚合與串流播放介面，所有影片來源均來自第三方公開介面，本站不儲存任何影片檔案。';
   let enableRegister = process.env.NEXT_PUBLIC_ENABLE_REGISTER === 'true';
   let imageProxy = process.env.NEXT_PUBLIC_IMAGE_PROXY || '';
   if (
@@ -55,7 +81,7 @@ export default async function RootLayout({
     imageProxy = config.SiteConfig.ImageProxy;
   }
 
-  // 将运行时配置注入到全局 window 对象，供客户端在运行时读取
+  // 將執行時期設定注入全域 window 物件，供客戶端讀取
   const runtimeConfig = {
     STORAGE_TYPE: process.env.NEXT_PUBLIC_STORAGE_TYPE || 'localstorage',
     ENABLE_REGISTER: enableRegister,
@@ -63,9 +89,8 @@ export default async function RootLayout({
   };
 
   return (
-    <html lang='zh-CN' suppressHydrationWarning>
+    <html lang='zh-Hant-TW' suppressHydrationWarning>
       <head>
-        {/* 将配置序列化后直接写入脚本，浏览器端可通过 window.RUNTIME_CONFIG 获取 */}
         {/* eslint-disable-next-line @next/next/no-sync-scripts */}
         <script
           dangerouslySetInnerHTML={{
@@ -73,13 +98,11 @@ export default async function RootLayout({
           }}
         />
       </head>
-      <body
-        className={`${inter.className} min-h-screen bg-white text-gray-900 dark:bg-black dark:text-gray-200`}
-      >
+      <body className='font-primary min-h-screen bg-[#f5f6f8] text-slate-900 antialiased selection:bg-rose-500/20 selection:text-rose-500 dark:bg-[#0b0d11] dark:text-slate-100'>
         <ThemeProvider
           attribute='class'
-          defaultTheme='system'
-          enableSystem
+          defaultTheme='dark'
+          enableSystem={false}
           disableTransitionOnChange
         >
           <SiteProvider siteName={siteName} announcement={announcement}>

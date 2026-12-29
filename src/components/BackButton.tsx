@@ -1,13 +1,16 @@
+'use client';
+
 import { ArrowLeft } from 'lucide-react';
 
 export function BackButton() {
   return (
     <button
       onClick={() => window.history.back()}
-      className='w-10 h-10 p-2 rounded-full flex items-center justify-center text-gray-600 hover:bg-gray-200/50 dark:text-gray-300 dark:hover:bg-gray-700/50 transition-colors'
-      aria-label='Back'
+      className='flex h-9 w-9 items-center justify-center rounded-full text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white transition-colors'
+      aria-label='返回上一頁'
+      title='返回上一頁'
     >
-      <ArrowLeft className='w-full h-full' />
+      <ArrowLeft className='h-[18px] w-[18px]' />
     </button>
   );
 }

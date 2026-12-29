@@ -1,10 +1,14 @@
-import { BackButton } from './BackButton';
-import { LogoutButton } from './LogoutButton';
+'use client';
+
+import { ShieldCheck } from 'lucide-react';
+import Link from 'next/link';
+import { Suspense } from 'react';
+
 import MobileBottomNav from './MobileBottomNav';
 import MobileHeader from './MobileHeader';
-import { SettingsButton } from './SettingsButton';
-import Sidebar from './Sidebar';
-import { ThemeToggle } from './ThemeToggle';
+import { PwaInstallBanner, PwaInstallButton } from './PwaInstallPrompt';
+import { useSite } from './SiteProvider';
+import TopNavbar from './TopNavbar';
 
 interface PageLayoutProps {
   children: React.ReactNode;
@@ -12,50 +16,72 @@ interface PageLayoutProps {
 }
 
 const PageLayout = ({ children, activePath = '/' }: PageLayoutProps) => {
+  const { siteName } = useSite();
+
   return (
-    <div className='w-full min-h-screen'>
-      {/* 移动端头部 */}
+    <div className='flex min-h-screen w-full flex-col'>
+      {/* 桌面與平板頂部導覽列 */}
+      <Suspense fallback={<div className='hidden h-16 md:block' />}>
+        <TopNavbar activePath={activePath} />
+      </Suspense>
+
+      {/* 手機版頂部導覽列 */}
       <MobileHeader showBackButton={['/play'].includes(activePath)} />
 
-      {/* 主要布局容器 */}
-      <div className='flex md:grid md:grid-cols-[auto_1fr] w-full min-h-screen md:min-h-auto'>
-        {/* 侧边栏 - 桌面端显示，移动端隐藏 */}
-        <div className='hidden md:block'>
-          <Sidebar activePath={activePath} />
-        </div>
+      {/* 主內容區域 */}
+      <main className='mx-auto w-full max-w-[1440px] flex-1 pb-20 md:pb-10'>
+        {children}
+      </main>
 
-        {/* 主内容区域 */}
-        <div className='relative min-w-0 flex-1 transition-all duration-300'>
-          {/* 桌面端左上角返回按钮 */}
-          {['/play'].includes(activePath) && (
-            <div className='absolute top-3 left-1 z-20 hidden md:flex'>
-              <BackButton />
-            </div>
-          )}
-
-          {/* 桌面端顶部按钮 */}
-          <div className='absolute top-2 right-4 z-20 hidden md:flex items-center gap-2'>
-            <SettingsButton />
-            <LogoutButton />
-            <ThemeToggle />
+      {/* 簡潔無廣告頁尾（桌面與平板） */}
+      <footer className='hidden border-t border-slate-200/70 bg-white/50 py-6 md:block dark:border-white/[0.06] dark:bg-[#0b0d11]/60'>
+        <div className='mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-4 px-4 text-xs text-slate-500 lg:px-8 dark:text-slate-400'>
+          <div className='flex items-center gap-3'>
+            <span className='font-semibold text-slate-700 dark:text-slate-200'>
+              {siteName}
+            </span>
+            <span className='inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400'>
+              <ShieldCheck className='h-3.5 w-3.5' />
+              100% 無廣告串流體驗
+            </span>
           </div>
-
-          {/* 主内容 */}
-          <main
-            className='flex-1 md:min-h-0 mb-14 md:mb-0'
-            style={{
-              paddingBottom: 'calc(3.5rem + env(safe-area-inset-bottom))',
-            }}
-          >
-            {children}
-          </main>
+          <div className='flex items-center gap-4'>
+            <Link
+              href='/douban?type=anime'
+              className='hover:text-slate-900 dark:hover:text-white transition-colors'
+            >
+              動漫列表
+            </Link>
+            <Link
+              href='/douban?type=tv'
+              className='hover:text-slate-900 dark:hover:text-white transition-colors'
+            >
+              戲劇列表
+            </Link>
+            <Link
+              href='/douban?type=movie'
+              className='hover:text-slate-900 dark:hover:text-white transition-colors'
+            >
+              電影列表
+            </Link>
+            <Link
+              href='/douban?type=show'
+              className='hover:text-slate-900 dark:hover:text-white transition-colors'
+            >
+              綜藝節目
+            </Link>
+            <PwaInstallButton />
+          </div>
         </div>
-      </div>
+      </footer>
 
-      {/* 移动端底部导航 */}
-      <div className='md:hidden'>
+      {/* PWA 安裝引導橫幅 */}
+      <PwaInstallBanner />
+
+      {/* 手機版底部導覽列 */}
+      <Suspense fallback={null}>
         <MobileBottomNav activePath={activePath} />
-      </div>
+      </Suspense>
     </div>
   );
 };
