@@ -2,6 +2,7 @@
 
 'use client';
 
+import { Clapperboard, Lock, ShieldCheck } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 
@@ -19,7 +20,6 @@ function LoginPageClient() {
   const [enableRegister, setEnableRegister] = useState(false);
   const { siteName } = useSite();
 
-  // 在客户端挂载后设置配置
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const storageType = (window as any).RUNTIME_CONFIG?.STORAGE_TYPE;
@@ -51,19 +51,18 @@ function LoginPageClient() {
         const redirect = searchParams.get('redirect') || '/';
         router.replace(redirect);
       } else if (res.status === 401) {
-        setError('密码错误');
+        setError('訪問密碼不正確，請重新輸入');
       } else {
         const data = await res.json().catch(() => ({}));
-        setError(data.error ?? '服务器错误');
+        setError(data.error ?? '伺服器錯誤，請稍後再試');
       }
-    } catch (error) {
-      setError('网络错误，请稍后重试');
+    } catch {
+      setError('網路連線異常，請稍後重試');
     } finally {
       setLoading(false);
     }
   };
 
-  // 处理注册逻辑
   const handleRegister = async () => {
     setError(null);
     if (!password || !username) return;
@@ -81,91 +80,103 @@ function LoginPageClient() {
         router.replace(redirect);
       } else {
         const data = await res.json().catch(() => ({}));
-        setError(data.error ?? '服务器错误');
+        setError(data.error ?? '伺服器錯誤，請稍後再試');
       }
-    } catch (error) {
-      setError('网络错误，请稍后重试');
+    } catch {
+      setError('網路連線異常，請稍後重試');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className='relative min-h-screen flex items-center justify-center px-4 overflow-hidden'>
-      <div className='absolute top-4 right-4'>
+    <div className='relative flex min-h-screen items-center justify-center px-4'>
+      <div className='absolute right-4 top-4'>
         <ThemeToggle />
       </div>
-      <div className='relative z-10 w-full max-w-md rounded-3xl bg-gradient-to-b from-white/90 via-white/70 to-white/40 dark:from-zinc-900/90 dark:via-zinc-900/70 dark:to-zinc-900/40 backdrop-blur-xl shadow-2xl p-10 dark:border dark:border-zinc-800'>
-        <h1 className='text-green-600 tracking-tight text-center text-3xl font-extrabold mb-8 bg-clip-text drop-shadow-sm'>
-          {siteName}
-        </h1>
-        <form onSubmit={handleSubmit} className='space-y-8'>
+
+      <div className='w-full max-w-sm rounded-2xl border border-slate-200/80 bg-white/90 p-7 shadow-2xl backdrop-blur-xl sm:p-8 dark:border-white/10 dark:bg-[#13161d]/95'>
+        <div className='mb-7 flex flex-col items-center text-center'>
+          <div className='mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-600 text-white shadow-lg shadow-rose-600/25'>
+            <Clapperboard className='h-6 w-6' />
+          </div>
+          <h1 className='text-2xl font-bold tracking-tight text-slate-900 dark:text-white'>
+            {siteName}
+          </h1>
+          <p className='mt-1 flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400'>
+            <ShieldCheck className='h-3.5 w-3.5 text-emerald-500' />
+            私人無廣告劇院・請輸入訪問密碼
+          </p>
+        </div>
+
+        <form onSubmit={handleSubmit} className='space-y-4'>
           {shouldAskUsername && (
             <div>
               <label htmlFor='username' className='sr-only'>
-                用户名
+                使用者名稱
               </label>
               <input
                 id='username'
                 type='text'
                 autoComplete='username'
-                className='block w-full rounded-lg border-0 py-3 px-4 text-gray-900 dark:text-gray-100 shadow-sm ring-1 ring-white/60 dark:ring-white/20 placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:ring-2 focus:ring-green-500 focus:outline-none sm:text-base bg-white/60 dark:bg-zinc-800/60 backdrop-blur'
-                placeholder='输入用户名'
+                className='block w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 placeholder-slate-400 focus:border-rose-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500/20 dark:border-white/10 dark:bg-[#1b202a] dark:text-slate-100 dark:placeholder-slate-500'
+                placeholder='輸入使用者名稱'
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
               />
             </div>
           )}
 
-          <div>
+          <div className='relative'>
             <label htmlFor='password' className='sr-only'>
-              密码
+              訪問密碼
             </label>
+            <Lock className='pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400' />
             <input
               id='password'
               type='password'
               autoComplete='current-password'
-              className='block w-full rounded-lg border-0 py-3 px-4 text-gray-900 dark:text-gray-100 shadow-sm ring-1 ring-white/60 dark:ring-white/20 placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:ring-2 focus:ring-green-500 focus:outline-none sm:text-base bg-white/60 dark:bg-zinc-800/60 backdrop-blur'
-              placeholder='输入访问密码'
+              autoFocus
+              className='block w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-10 pr-4 text-sm text-slate-900 placeholder-slate-400 focus:border-rose-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500/20 dark:border-white/10 dark:bg-[#1b202a] dark:text-slate-100 dark:placeholder-slate-500'
+              placeholder='輸入訪問密碼'
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
           </div>
 
           {error && (
-            <p className='text-sm text-red-600 dark:text-red-400'>{error}</p>
+            <p className='rounded-lg border border-rose-500/25 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400'>
+              {error}
+            </p>
           )}
 
-          {/* 登录 / 注册按钮 */}
           {shouldAskUsername && enableRegister ? (
-            <div className='flex gap-4'>
+            <div className='flex gap-3 pt-1'>
               <button
                 type='button'
                 onClick={handleRegister}
                 disabled={!password || !username || loading}
-                className='flex-1 inline-flex justify-center rounded-lg bg-blue-600 py-3 text-base font-semibold text-white shadow-lg transition-all duration-200 hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50'
+                className='flex-1 rounded-xl border border-slate-200 bg-slate-100 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-white/10 dark:text-white dark:hover:bg-white/15 transition-colors'
               >
-                {loading ? '注册中...' : '注册'}
+                {loading ? '註冊中...' : '註冊'}
               </button>
               <button
                 type='submit'
                 disabled={
                   !password || loading || (shouldAskUsername && !username)
                 }
-                className='flex-1 inline-flex justify-center rounded-lg bg-green-600 py-3 text-base font-semibold text-white shadow-lg transition-all duration-200 hover:from-green-600 hover:to-blue-600 disabled:cursor-not-allowed disabled:opacity-50'
+                className='flex-1 rounded-xl bg-rose-600 py-3 text-sm font-semibold text-white shadow-lg shadow-rose-600/25 hover:bg-rose-500 disabled:cursor-not-allowed disabled:opacity-50 transition-colors'
               >
-                {loading ? '登录中...' : '登录'}
+                {loading ? '驗證中...' : '登入'}
               </button>
             </div>
           ) : (
             <button
               type='submit'
-              disabled={
-                !password || loading || (shouldAskUsername && !username)
-              }
-              className='inline-flex w-full justify-center rounded-lg bg-green-600 py-3 text-base font-semibold text-white shadow-lg transition-all duration-200 hover:from-green-600 hover:to-blue-600 disabled:cursor-not-allowed disabled:opacity-50'
+              disabled={!password || loading}
+              className='mt-2 w-full rounded-xl bg-rose-600 py-3 text-sm font-semibold text-white shadow-lg shadow-rose-600/25 hover:bg-rose-500 disabled:cursor-not-allowed disabled:opacity-50 transition-colors'
             >
-              {loading ? '登录中...' : '登录'}
+              {loading ? '驗證中...' : '進入劇院'}
             </button>
           )}
         </form>
@@ -176,7 +187,13 @@ function LoginPageClient() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div>Loading...</div>}>
+    <Suspense
+      fallback={
+        <div className='flex min-h-screen items-center justify-center bg-[#0b0d11] text-sm text-slate-400'>
+          載入中...
+        </div>
+      }
+    >
       <LoginPageClient />
     </Suspense>
   );
